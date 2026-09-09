@@ -1,4 +1,4 @@
-# TensorFlow-AI-Job-Board
+# TensorFlow  AI-Job-Board
 
 > AI-assisted Job Board built with FastAPI, React, PostgreSQL, and LLM-powered job description generation.
 
