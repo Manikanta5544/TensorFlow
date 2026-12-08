@@ -81,7 +81,8 @@ GitHub → Settings → Secrets → Actions: secret `BACKEND_URL` = `<API_URL>`.
 ## If the API returns 500 or 503
 
 - **503 with JSON `{"status":"misconfigured",...}`**: the app could not start. The body names the invalid setting (never its value) or the missing module. Fix that variable in Vercel (check it is ticked for **Production**), then redeploy: env changes only apply to new deployments.
-- **500 `FUNCTION_INVOCATION_FAILED`** (no JSON): the entrypoint itself did not load. Check Root Directory is `backend`, then Vercel → Deployments → latest → **Runtime Logs**.
+- **500 `FUNCTION_INVOCATION_FAILED`** (no JSON): the entrypoint itself did not load, usually because dependencies were not installed. Vercel reads `backend/pyproject.toml` when it exists, so its `[project] dependencies` must list every runtime package (a test keeps it identical to `requirements.txt`). Check Root Directory is `backend`, then Vercel → Deployments → latest → **Build Logs** (does the install step list fastapi, sqlalchemy, psycopg?) and **Runtime Logs** (look for `ModuleNotFoundError`).
+- Changing dependencies: edit **both** `requirements.txt` and `pyproject.toml`; `tests/test_dependency_manifests.py` fails the build if they differ.
 - **401/HTML page**: Vercel Deployment Protection is on for that URL; use the production domain or disable protection for Production.
 - `VITE_API_URL` shows a "public prefix" warning in Vercel. That is expected: the API URL is public by design and must be exposed to the browser. Never put a secret in a `VITE_` variable.
 
