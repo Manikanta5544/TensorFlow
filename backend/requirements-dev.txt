@@ -4,4 +4,4 @@ pytest-cov==6.0.0
 httpx==0.28.1
 ruff==0.8.4
 mypy==1.14.1
-faker==33.1.0
+faker==40.69.0
