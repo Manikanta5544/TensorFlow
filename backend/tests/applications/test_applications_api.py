@@ -86,3 +86,42 @@ def test_recruiter_can_update_application_status(client, recruiter_headers, cand
     )
     assert resp.status_code == 200
     assert resp.json()["data"]["status"] == "accepted"
+
+
+def test_unique_violation_on_apply_becomes_409(client, db_session, monkeypatch):
+    """Simulates the race where the pre-check passes but the DB constraint fires."""
+    from src.applications.infrastructure.repository_impl import SqlAlchemyApplicationRepository
+
+    monkeypatch.setattr(SqlAlchemyApplicationRepository, "get_by_job_and_candidate", lambda *_: None)
+    recruiter = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "r@x.com",
+            "password": "Passw0rd!!",
+            "full_name": "Rec",
+            "role": "recruiter",
+            "company_name": "Co",
+        },
+    ).json()["data"]["access_token"]
+    candidate = client.post(
+        "/api/v1/auth/register",
+        json={"email": "c@x.com", "password": "Passw0rd!!", "full_name": "Cand", "role": "candidate"},
+    ).json()["data"]["access_token"]
+    job = client.post(
+        "/api/v1/jobs",
+        json={
+            "title": "Engineer",
+            "company_name": "Co",
+            "location": "Remote",
+            "description": "A sufficiently long description for validation.",
+            "employment_type": "full_time",
+            "experience_level": "mid",
+        },
+        headers={"Authorization": f"Bearer {recruiter}"},
+    ).json()["data"]["id"]
+    body = {"cover_letter": "", "resume_text": "A resume that is long enough to pass validation."}
+    h = {"Authorization": f"Bearer {candidate}"}
+    assert client.post(f"/api/v1/jobs/{job}/applications", json=body, headers=h).status_code == 201
+    second = client.post(f"/api/v1/jobs/{job}/applications", json=body, headers=h)
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "ALREADY_APPLIED"

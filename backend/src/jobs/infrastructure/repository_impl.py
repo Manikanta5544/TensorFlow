@@ -13,6 +13,11 @@ _SORTABLE_COLUMNS = {
 }
 
 
+def _escape_like(value: str) -> str:
+    """Treat user input literally: '%' and '_' must not act as wildcards."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class SqlAlchemyJobRepository(JobRepository):
     def __init__(self, db: Session):
         self.db = db
@@ -37,10 +42,12 @@ class SqlAlchemyJobRepository(JobRepository):
         query = self.db.query(Job).filter(Job.is_deleted.is_(False), Job.status == JobStatus.OPEN)
 
         if filters.search:
-            like = f"%{filters.search}%"
-            query = query.filter(or_(Job.title.ilike(like), Job.description.ilike(like)))
+            like = f"%{_escape_like(filters.search)}%"
+            query = query.filter(
+                or_(Job.title.ilike(like, escape="\\"), Job.description.ilike(like, escape="\\"))
+            )
         if filters.location:
-            query = query.filter(Job.location.ilike(f"%{filters.location}%"))
+            query = query.filter(Job.location.ilike(f"%{_escape_like(filters.location)}%", escape="\\"))
         if filters.employment_type:
             query = query.filter(Job.employment_type == filters.employment_type)
         if filters.experience_level:

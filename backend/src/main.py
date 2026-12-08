@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import DataError
 
 from src.ai.api.router import router as ai_router
 from src.applications.api.router import router as applications_router
@@ -51,6 +52,16 @@ def create_app() -> FastAPI:
         return JSONResponse(
             status_code=422,
             content=fail("VALIDATION_ERROR", "Request validation failed.", {"errors": safe_errors}),
+        )
+
+    @app.exception_handler(DataError)
+    async def handle_data_error(request: Request, exc: DataError):
+        # The database rejected a value the schema layer let through (for
+        # example a NUL byte in text). That is the caller's input, not a server fault.
+        logger.warning("database_rejected_input", extra={"extra_fields": {"path": request.url.path}})
+        return JSONResponse(
+            status_code=422,
+            content=fail("VALIDATION_ERROR", "Request contains a value that cannot be stored."),
         )
 
     @app.exception_handler(Exception)

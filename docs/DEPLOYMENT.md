@@ -74,6 +74,15 @@ python -m scripts.smoke_live <API_URL> <FRONTEND_URL>
 
 All checks must pass (liveness, DB readiness, seeded jobs, login, token auth, RBAC rejection, CORS allow/deny, frontend and SPA deep link).
 
+### Full audit (functionality, security, latency, throughput, availability)
+
+```bash
+python -m scripts.live_audit <API_URL> <FRONTEND_URL>                 # read-only
+python -m scripts.live_audit <API_URL> <FRONTEND_URL> --write --ai    # + end-to-end flow (creates test accounts, one LLM call)
+```
+
+`--write` leaves `audit-*@tensorflow.example.com` accounts behind; `python -m seed.seed --reset --confirm` clears them. FAIL fails the run; WARN is informational.
+
 ## 6. CI post-deploy check
 
 GitHub → Settings → Secrets → Actions: secret `BACKEND_URL` = `<API_URL>`. After each push to `main` the pipeline polls `/health` and `/ready` for up to 3 minutes (the deploy may still be building). Without the secret the job skips. Point it at the **new** Vercel API URL; a stale URL (for example the old Render service) makes this job fail.

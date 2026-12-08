@@ -1,6 +1,7 @@
 import logging
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.applications.domain.entities import Application, ApplicationStatus
@@ -32,8 +33,15 @@ class ApplicationService:
             cover_letter=cover_letter,
             resume_text=resume_text,
         )
-        self.repo.add(application)
-        self.db.commit()
+        try:
+            self.repo.add(application)  # flushes: the unique constraint can fire here
+            self.db.commit()
+        except IntegrityError as exc:
+            # Two simultaneous requests both passed the check above; the unique
+            # constraint (job_id, candidate_id) is the real guard. Report it as
+            # the conflict it is instead of a 500.
+            self.db.rollback()
+            raise ConflictError("You have already applied to this job.", code="ALREADY_APPLIED") from exc
         self.db.refresh(application)
         logger.info(
             "application_submitted",

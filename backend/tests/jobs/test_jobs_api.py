@@ -110,3 +110,10 @@ def test_delete_job_is_soft_and_excluded_from_listing(client, recruiter_headers)
 
     detail = client.get(f"/api/v1/jobs/{job['id']}")
     assert detail.status_code == 404
+
+
+def test_search_wildcards_are_treated_literally(client, recruiter_headers):
+    _create_job(client, recruiter_headers, title="Senior Backend Engineer")
+    _create_job(client, recruiter_headers, title="100% Remote Engineer")
+    assert len(client.get("/api/v1/jobs", params={"search": "%"}).json()["data"]) == 1
+    assert len(client.get("/api/v1/jobs", params={"search": "Back_nd"}).json()["data"]) == 0
