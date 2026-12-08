@@ -1,0 +1,32 @@
+name: Uptime check
+
+# Alerting, not keep-alive: Vercel functions do not sleep. A failed run emails
+# the repo owner, so an outage is noticed before a recruiter notices it.
+# /health never touches the database (keeps Neon's free compute hours safe);
+# /ready (database) runs once a day.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+    - cron: "15 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe the API
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ -z "$BACKEND_URL" ]; then echo "BACKEND_URL not set; skipping."; exit 0; fi
+          BACKEND_URL="$(printf '%s' "$BACKEND_URL" | tr -d '[:space:]')"
+          BACKEND_URL="${BACKEND_URL%/}"
+          probe() { curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 20 "$BACKEND_URL$1" >/dev/null && echo "$1 ok"; }
+          probe /health
+          if [ "$SCHEDULE" = "15 6 * * *" ] || [ -z "$SCHEDULE" ]; then probe /ready; fi

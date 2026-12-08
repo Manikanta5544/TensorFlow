@@ -163,18 +163,27 @@ jobs:
 
           # A push also triggers the Vercel deploy, so the new version may not be
           # live yet. Poll instead of failing on the first 5xx.
+          # Secrets often carry a trailing newline or slash: normalise before use.
+          BACKEND_URL="$(printf '%s' "$BACKEND_URL" | tr -d '[:space:]')"
+          BACKEND_URL="${BACKEND_URL%/}"
+          case "$BACKEND_URL" in
+            https://*) ;;
+            *) echo "::error::BACKEND_URL must start with https:// (got a value of length ${#BACKEND_URL})"; exit 1 ;;
+          esac
+
           wait_for() {
             local path="$1" code=000
             for attempt in $(seq 1 18); do
-              code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "$BACKEND_URL$path" || true)
+              code=$(curl --silent --show-error --output /tmp/body --write-out '%{http_code}' --max-time 20 \
+                "$BACKEND_URL$path" 2>/tmp/curl_err || true)
               if [ "$code" = "200" ]; then
                 echo "$path -> 200 (attempt $attempt)"
                 return 0
               fi
-              echo "$path -> $code (attempt $attempt/18), retrying in 10s"
+              echo "$path -> $code (attempt $attempt/18): $(head -c 300 /tmp/curl_err /tmp/body | tr '\n' ' ')"
               sleep 10
             done
-            echo "::error::$BACKEND_URL$path never returned 200 (last status $code). Check BACKEND_URL points at the live API and the DATABASE_URL on the host is valid."
+            echo "::error::$path never returned 200 (last status $code). A 503 with a JSON body names the invalid setting; open the Vercel deployment's Runtime Logs for details."
             return 1
           }
 

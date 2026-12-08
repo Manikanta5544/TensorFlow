@@ -1,6 +1,9 @@
 import axios from 'axios'
 
-const baseURL = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api/v1` : '/api/v1'
+// Tolerate a trailing slash (or stray whitespace) in VITE_API_URL: `https://x.app/` + `/api/v1` would otherwise
+// produce `//api/v1` and 404.
+const apiOrigin = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
+const baseURL = apiOrigin ? `${apiOrigin}/api/v1` : '/api/v1'
 
 export const apiClient = axios.create({ baseURL })
 

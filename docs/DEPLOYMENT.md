@@ -78,13 +78,20 @@ All checks must pass (liveness, DB readiness, seeded jobs, login, token auth, RB
 
 GitHub → Settings → Secrets → Actions: secret `BACKEND_URL` = `<API_URL>`. After each push to `main` the pipeline polls `/health` and `/ready` for up to 3 minutes (the deploy may still be building). Without the secret the job skips. Point it at the **new** Vercel API URL; a stale URL (for example the old Render service) makes this job fail.
 
+## If the API returns 500 or 503
+
+- **503 with JSON `{"status":"misconfigured",...}`**: the app could not start. The body names the invalid setting (never its value) or the missing module. Fix that variable in Vercel (check it is ticked for **Production**), then redeploy: env changes only apply to new deployments.
+- **500 `FUNCTION_INVOCATION_FAILED`** (no JSON): the entrypoint itself did not load. Check Root Directory is `backend`, then Vercel → Deployments → latest → **Runtime Logs**.
+- **401/HTML page**: Vercel Deployment Protection is on for that URL; use the production domain or disable protection for Production.
+- `VITE_API_URL` shows a "public prefix" warning in Vercel. That is expected: the API URL is public by design and must be exposed to the browser. Never put a secret in a `VITE_` variable.
+
 ## Operations
 
 - **Deploy:** push to `main`; Vercel builds from Git. **Roll back:** promote the previous deployment in the Vercel dashboard.
 - **Migrations:** never at request time. Run `alembic upgrade head` with `DATABASE_URL=<DIRECT_URL>` before or right after merging a schema change.
 - **Rotate `JWT_SECRET_KEY`:** change it in Vercel and redeploy; every session is invalidated.
 - **Rotate the DB password:** reset in Neon, update `DATABASE_URL` in Vercel and redeploy.
-- **Monitoring:** optionally point UptimeRobot at `<API_URL>/health` (does not touch the database). `/ready` is the deep check; calling it often keeps Neon awake and uses compute hours.
+- **Monitoring:** `.github/workflows/uptime.yml` probes `/health` every 30 minutes and `/ready` daily using the `BACKEND_URL` secret, and a failure emails you. Optionally add UptimeRobot on `<API_URL>/health` for 5-minute alerts. This is alerting, not keep-alive: nothing here sleeps. `/ready` is the deep check; calling it often keeps Neon awake and uses compute hours.
 - **Logs:** Vercel → project → Logs (structured, with a request id).
 
 ## Known limitations

@@ -28,9 +28,11 @@ class AIService:
         cfg = get_settings()
         since = datetime.now(UTC) - timedelta(hours=24)
         base = select(func.count()).select_from(AIRequest).where(AIRequest.created_at >= since)
-        if self.db.scalar(base) >= cfg.AI_DAILY_LIMIT_GLOBAL:
+        if (self.db.scalar(base) or 0) >= cfg.AI_DAILY_LIMIT_GLOBAL:
             raise RateLimitedError("The AI assistant has reached its daily limit. Try again tomorrow.")
-        if self.db.scalar(base.where(AIRequest.requester_id == requester_id)) >= cfg.AI_DAILY_LIMIT_PER_USER:
+        if (
+            self.db.scalar(base.where(AIRequest.requester_id == requester_id)) or 0
+        ) >= cfg.AI_DAILY_LIMIT_PER_USER:
             raise RateLimitedError("Daily AI generation limit reached for your account.")
 
     def generate_job_description(
