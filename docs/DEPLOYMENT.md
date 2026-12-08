@@ -1,73 +1,90 @@
 # Deployment Guide
 
-This gets the repo from "code on your machine" to a live URL. Total time: roughly 15–20 minutes, almost all of it clicking through free-tier signup forms. See ADR-005 in [DECISIONS.md](DECISIONS.md) for why the deployment is split across three platforms.
+Free, no credit card, no sleeping API. Two platforms: **Vercel** (frontend and API) and **Neon** (Postgres). Rationale: ADR-005 in [DECISIONS.md](DECISIONS.md). Time: about 20 minutes.
 
-## 0. Push to GitHub
-
-```bash
-git init
-git add .
-git commit -m "feat: initial commit — TensorFlow AI"
-git branch -M main
-git remote add origin <your-repo-url>
-git push -u origin main
+```
+Browser ──▶ Vercel static SPA (frontend/) ──VITE_API_URL──▶ Vercel Function (backend/, FastAPI, sin1)
+                                                                  │ psycopg3, TLS, pooled
+                                                                  ▼
+                                                  Neon Postgres 16 (Singapore, PgBouncer pooler)
 ```
 
-## 1. Database — Supabase
+## Before you start: shared free-tier limits
 
-1. Create a free project at [supabase.com](https://supabase.com).
-2. Go to **Project Settings → Database → Connection string**, select the **URI** tab, and choose the **Session pooler** connection (not "Direct connection" — the pooler handles connection limits correctly for a serverless-adjacent backend).
-3. Copy that URI. It looks like:
-   ```
-   postgresql://postgres.xxxxxxxxxxxx:[YOUR-PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:5432/postgres
-   ```
-4. Replace `[YOUR-PASSWORD]` with your actual database password (set when you created the project). Save this full string — it's your `DATABASE_URL`.
+- **Vercel Hobby** quotas are per *account*, not per project: 1M function invocations, 4 Active CPU-hours, 100 GB transfer each month. Hobby is for non-commercial use.
+- **Neon free** quotas are per *project*: 100 compute-hours, 1 GB storage. Give this app its **own Neon project**; do not reuse another app's.
+- This setup needs no keep-alive pings: serverless has no sleeping process, and Neon wakes in about a second.
 
-## 2. Backend — Render
+## 1. Database (Neon)
 
-1. Create a free account at [render.com](https://render.com) and connect your GitHub account.
-2. **New → Blueprint**, select this repository. Render detects `render.yaml` at the repository root and creates the backend service automatically.
-3. Before the first deploy, configure the required secret environment variables (marked `sync: false` in `render.yaml`):
-   - `DATABASE_URL` — the Supabase connection string from Step 1.
-   - `JWT_SECRET_KEY` — generate one locally:
-     ```bash
-     python -c "import secrets; print(secrets.token_urlsafe(48))"
-     ```
-   - `CORS_ORIGINS` — temporarily set to `http://localhost:5173`; update it after deploying the frontend.
-   - `AI_API_KEY` — optional. Leave blank to use the default mock provider, or provide a key for a real OpenAI-compatible provider.
-4. Deploy. Render installs the dependencies, then starts the application using the `startCommand` defined in `render.yaml`, which automatically applies the latest Alembic migrations before launching the FastAPI server.
-5. Once deployment completes, note the backend URL (for example, `https://tensorflow-ai-backend.onrender.com`).
-6. Seed the database using your preferred approach (for example, by running `python -m seed.seed` locally against the production `DATABASE_URL`, or by temporarily executing the seed script during deployment if using Render's Free plan). This populates the demo accounts and sample data.
-7. Verify the deployment by visiting:
+1. Create a new project, region **AWS Asia Pacific (Singapore)**, Postgres 16.
+2. **Connect** → copy two strings, both with `sslmode=require`:
+   - **Direct** (pooling off) → `<DIRECT_URL>`
+   - **Pooled** (pooling on, host contains `-pooler`) → `<POOLED_URL>`
 
-- `https://<your-backend>.onrender.com/health`
-- `https://<your-backend>.onrender.com/ready`
+## 2. Schema and demo data (from your laptop, once)
 
-Both endpoints should return `200 OK`.
+Use Python 3.12 or 3.13.
 
-## 3. Frontend — Vercel
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+export DATABASE_URL='<DIRECT_URL>'                        # PowerShell: $env:DATABASE_URL='<DIRECT_URL>'
+export JWT_SECRET_KEY='any-string-of-at-least-32-characters-for-local-use'
+alembic upgrade head
+python -m seed.seed
+```
 
-1. Create a free account at [vercel.com](https://vercel.com), connect GitHub.
-2. **Add New → Project**, select this repository. When Vercel asks for the root directory, set it to `frontend/` (it will auto-detect the Vite framework from `frontend/vercel.json`).
-3. Add one environment variable: `VITE_API_URL` = your Render backend URL from step 2.5 (no trailing slash, no `/api` suffix — the app appends `/api/v1` itself).
-4. Deploy. Note the resulting URL: `https://tensorflow-ai.vercel.app` (or similar).
+Demo logins (password `DemoPass123!`): `recruiter1@tensorflow.example.com`, `candidate1@tensorflow.example.com`.
+Reset to a clean demo later: `python -m seed.seed --reset --confirm` (deletes everything, then reseeds identically).
 
-## 4. Close the loop — CORS
+## 3. API (Vercel)
 
-Go back to Render → your backend service → Environment, and update `CORS_ORIGINS` to your real Vercel URL from step 3.4. Redeploy (Render redeploys automatically on env var changes).
+1. **Add New → Project**, import this repo, name it e.g. `tensorflow-api`.
+2. **Root Directory: `backend`**. Framework preset: FastAPI/Other. Entrypoint `index.py` is picked up automatically; `vercel.json` pins the region to `sin1`; `.python-version` pins Python 3.12.
+3. Environment variables (Production):
 
-## 5. CI/CD — GitHub Actions
+   | Variable | Value |
+   |---|---|
+   | `APP_ENV` | `production` |
+   | `DATABASE_URL` | `<POOLED_URL>` |
+   | `JWT_SECRET_KEY` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `CORS_ORIGINS` | your frontend URL, e.g. `https://tensor-flow-eight.vercel.app` (https, no trailing slash) |
+   | `AI_PROVIDER` | `mock` (or `openai_compatible` plus `AI_API_KEY`) |
 
-Already wired via `.github/workflows/ci-cd.yml` — it runs automatically on every push/PR to `main` (lint, typecheck, test, build, security audit for both frontend and backend). No setup needed for the quality-gate jobs.
+   `DIRECT_DATABASE_URL` is only for migrations on your laptop or CI; do not set it on Vercel.
+4. Deploy. Note the URL → `<API_URL>`. If the build fails at boot with `Unsafe production configuration`, the guard is rejecting a placeholder secret, a non-https/localhost CORS origin or a non-Postgres URL: fix the variable.
 
-**Optional — enable the post-deploy health check job:** in your GitHub repo, go to **Settings → Secrets and variables → Actions**, add a secret `BACKEND_URL` with your Render backend URL. The `post-deploy-health-check` job will then actually curl `/health` and `/ready` after each push to `main` and fail the pipeline if the live backend isn't healthy. Without this secret, that job is a no-op (it says so explicitly rather than failing silently).
+## 4. Frontend (Vercel)
 
-**How deployment is actually triggered:** Vercel and Render both deploy automatically via their own GitHub integrations on every push to `main` — independent of this repo's GitHub Actions workflow. The Actions workflow is the quality gate (and, once `BACKEND_URL` is set, the post-deploy verifier); Vercel/Render are the deployers. This is standard practice and avoids re-implementing what those platforms already do well (see ADR-005).
+In the existing frontend project set `VITE_API_URL=<API_URL>` (no trailing slash, no `/api/v1`; the app appends it) and redeploy, since it is baked in at build time.
 
-## Local development (no cloud accounts needed)
+## 5. Verify
 
-You don't need Supabase/Render/Vercel to run this locally — see the Quickstart in the root [README.md](../README.md). A local PostgreSQL instance or a Supabase project is the only external dependency; the AI feature works offline via the mock provider by default.
+```bash
+cd backend
+python -m scripts.smoke_live <API_URL> <FRONTEND_URL>
+```
 
-## Rotating secrets
+All checks must pass (liveness, DB readiness, seeded jobs, login, token auth, RBAC rejection, CORS allow/deny, frontend and SPA deep link).
 
-If `JWT_SECRET_KEY` is ever exposed, generate a new one and update it in the Render dashboard — this immediately invalidates all existing sessions (see ADR-004's tradeoff on no refresh-token rotation: this is the blast-radius mitigation available today). Database credentials rotate from the Supabase dashboard under **Project Settings → Database**.
+## 6. CI post-deploy check
+
+GitHub → Settings → Secrets → Actions: secret `BACKEND_URL` = `<API_URL>`. After each push to `main` the pipeline curls `/health` and `/ready`. Without it the job skips.
+
+## Operations
+
+- **Deploy:** push to `main`; Vercel builds from Git. **Roll back:** promote the previous deployment in the Vercel dashboard.
+- **Migrations:** never at request time. Run `alembic upgrade head` with `DATABASE_URL=<DIRECT_URL>` before or right after merging a schema change.
+- **Rotate `JWT_SECRET_KEY`:** change it in Vercel and redeploy; every session is invalidated.
+- **Rotate the DB password:** reset in Neon, update `DATABASE_URL` in Vercel and redeploy.
+- **Monitoring:** optionally point UptimeRobot at `<API_URL>/health` (does not touch the database). `/ready` is the deep check; calling it often keeps Neon awake and uses compute hours.
+- **Logs:** Vercel → project → Logs (structured, with a request id).
+
+## Known limitations
+
+- **Open registration, no rate limiting.** Serverless instances do not share memory, so an in-process limiter would not work. Mitigate with a Vercel WAF rate-limit rule if your plan offers it, or add Redis.
+- **24-hour access tokens, no refresh rotation** (ADR-004).
+- **Hobby plan is non-commercial**, and quotas are shared across your Vercel account.
+- Python on Vercel is a function: 4.5 MB request bodies, read-only filesystem, no background tasks.

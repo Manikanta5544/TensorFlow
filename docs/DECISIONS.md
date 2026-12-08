@@ -32,7 +32,7 @@ Each ADR documents context, the decision, alternatives considered, tradeoffs, an
 
 **Tradeoffs.** Two codebases, two CI jobs, two deploy targets, and CORS to configure — real overhead versus a monolith. In exchange: the backend is a reusable API from day one (a future mobile app or partner integration needs zero backend changes), and each layer can be scaled, tested, and deployed independently.
 
-**Consequences.** This is why ADR-005 (Vercel + Render) exists as a separate decision — the two-deployable choice here is what makes that split necessary.
+**Consequences.** This is why ADR-005 (Vercel + Neon) exists as a separate decision — the two-deployable choice here is what makes that split necessary.
 
 ---
 
@@ -68,20 +68,22 @@ Each ADR documents context, the decision, alternatives considered, tradeoffs, an
 
 ---
 
-## ADR-005: Vercel (frontend) + Render (backend) + Supabase (Postgres) — not one platform
+## ADR-005: Vercel (frontend and API) + Neon (Postgres), serverless API
 
-**Context.** ADR-002 established two separately deployable applications. They need hosting that fits each one's actual runtime shape.
+**Status.** Supersedes the original Vercel + Render + Supabase decision.
 
-**Decision.** Static/SSR-capable frontend → Vercel. Long-running stateful API process → Render. Managed Postgres → Supabase.
+**Context.** The project must stay live for recruiters at zero cost and without a credit card. The original host for the API (Render free) sleeps after 15 idle minutes and shares one 750-hour monthly budget across a workspace, which another project already consumed. Supabase free projects pause after a week of inactivity.
+
+**Decision.** Frontend and API both on Vercel (the API as a FastAPI function, Root Directory `backend`, pinned to Singapore). Database on Neon, in its own project so its free quotas are not shared with other apps.
 
 **Alternatives considered.**
-- *Everything on Vercel, including the API as serverless functions*: FastAPI is designed around a long-lived process (connection pooling, background startup validation via Pydantic Settings) — forcing it into short-lived serverless functions means re-establishing DB connections per invocation (or adding a separate pooler) and losing the simple "one process, one pool" model. Rejected as fighting the framework rather than working with it.
-- *Everything on Render, including the frontend as a static site*: technically workable, but Vercel's edge network, preview deployments per PR, and zero-config Vite integration are specifically better suited to a frontend team's workflow, and the brief explicitly asks for a Vercel deployment.
-- *Self-managed Postgres on Render*: Supabase's free tier, connection pooling, and dashboard reduce operational surface for a project this size, and decouple the database's lifecycle from the API service's.
+- *Render free web service*: needs keep-alive pings, and the shared 750 h cannot cover two always-on services.
+- *Fly.io / Northflank / Cloud Run*: need a card or are not offered to every account.
+- *Supabase*: pauses idle projects; its extras (auth, storage) are unused here.
 
-**Tradeoffs.** Three vendor dashboards to configure instead of one, and a cross-origin request from Vercel's domain to Render's domain (handled via `CORS_ORIGINS`, see `shared/middleware`). In exchange, each piece runs on the platform actually built for its runtime model, and any one service can be redeployed or scaled independently.
+**Tradeoffs.** An earlier version of this ADR rejected serverless because FastAPI assumes a long-lived process. That cost is real but small for this API: there is no background work or in-process state, and the cost of connection churn is handled by a tiny pool (`DB_POOL_SIZE=2`) behind Neon's PgBouncer pooler. In exchange there is no cold-sleep wake-up and no keep-alive job. Limits to know: Hobby is non-commercial; quotas are per account (1M invocations, 4 CPU-hours a month); there is no shared in-memory state, so a rate limiter would need Redis or a Vercel WAF rule; migrations run from CI or a laptop against the direct Neon URL, never at request time.
 
-**Consequences.** `DEPLOYMENT.md` has three distinct setup sections as a direct result of this decision; the CI/CD pipeline's `post-deploy-health-check` job exists specifically because deployment is now decoupled from this repo's own CI (Vercel/Render deploy via their own GitHub integrations, not a custom `deploy` job here).
+**Consequences.** `DEPLOYMENT.md` documents two platforms. `/ready` checks the database, so it is the deep check; `/health` does not touch the DB so monitoring it never wakes Neon.
 
 ---
 

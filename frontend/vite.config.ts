@@ -14,7 +14,7 @@ export default defineConfig({
     proxy: {
       // In dev, the frontend calls /api and Vite proxies it to FastAPI —
       // avoids CORS entirely in local development. In production,
-      // VITE_API_URL points straight at the deployed Render backend.
+      // VITE_API_URL points straight at the deployed Vercel API.
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,

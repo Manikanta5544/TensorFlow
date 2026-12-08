@@ -9,7 +9,18 @@ settings = get_settings()
 
 _engine_kwargs: dict = {"pool_pre_ping": True, "future": True}
 if not settings.DATABASE_URL.startswith("sqlite"):
-    _engine_kwargs.update(pool_size=5, max_overflow=10)
+    _engine_kwargs.update(
+        pool_size=settings.DB_POOL_SIZE,
+        max_overflow=settings.DB_MAX_OVERFLOW,
+        # Serverless Postgres closes idle connections: recycle before it does.
+        pool_recycle=settings.DB_POOL_RECYCLE_SECONDS,
+        connect_args={
+            "connect_timeout": settings.DB_CONNECT_TIMEOUT_SECONDS,
+            # Neon's pooler is PgBouncer in transaction mode, which cannot
+            # reuse server-side prepared statements across transactions.
+            "prepare_threshold": None,
+        },
+    )
 else:
     from sqlalchemy.pool import StaticPool
 

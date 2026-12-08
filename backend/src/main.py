@@ -76,9 +76,8 @@ def create_app() -> FastAPI:
     def ready():
         """Readiness — can we actually serve traffic (DB reachable)?"""
         try:
-            db = SessionLocal()
-            db.execute(text("SELECT 1"))
-            db.close()
+            with SessionLocal() as db:
+                db.execute(text("SELECT 1"))
             return {"status": "ready", "database": "connected"}
         except Exception:
             logger.exception("readiness_check_failed")

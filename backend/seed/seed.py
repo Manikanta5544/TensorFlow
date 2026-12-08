@@ -5,12 +5,14 @@ Usage:
     python -m seed.seed
 """
 
+import argparse
 import random
+import sys
 
 from src.applications.domain.entities import Application, ApplicationStatus
 from src.auth.domain.entities import User, UserRole
 from src.jobs.domain.entities import EmploymentType, ExperienceLevel, Job
-from src.shared.database.session import SessionLocal
+from src.shared.database.session import SessionLocal, engine
 from src.shared.security.security import hash_password
 
 COMPANIES = [
@@ -60,7 +62,20 @@ CANDIDATE_NAMES = [
 SEED_MARKER_EMAIL = "seed.marker@tensorflow.example.com"
 
 
+def reset() -> None:
+    """Delete all application data. Postgres only; refuses to run unconfirmed."""
+    from sqlalchemy import text
+
+    if engine.dialect.name != "postgresql":
+        raise SystemExit("--reset is only supported on PostgreSQL.")
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE applications, ai_requests, jobs, users RESTART IDENTITY CASCADE"))
+    print("All data deleted.")
+
+
 def run() -> None:
+    # Deterministic output: every reseed produces the same demo data.
+    random.seed(42)
     db = SessionLocal()
     try:
         if db.query(User).filter(User.email == SEED_MARKER_EMAIL).first():
@@ -160,5 +175,17 @@ def run() -> None:
         db.close()
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Seed demo data.")
+    parser.add_argument("--reset", action="store_true", help="delete all data before seeding")
+    parser.add_argument("--confirm", action="store_true", help="required with --reset")
+    args = parser.parse_args(argv)
+    if args.reset:
+        if not args.confirm:
+            sys.exit("--reset deletes ALL data. Re-run with --reset --confirm.")
+        reset()
     run()
+
+
+if __name__ == "__main__":
+    main()

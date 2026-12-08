@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +26,16 @@ class Settings(BaseSettings):
 
     # --- Database ---
     DATABASE_URL: str = Field(...)
+    # Optional direct (non-pooled) URL used only by Alembic and the seed script.
+    # Poolers such as Neon's "-pooler" host are for application traffic, not DDL.
+    DIRECT_DATABASE_URL: str | None = None
+
+    # Connection pool. Defaults are deliberately small: on serverless each
+    # instance holds its own pool, and Neon's PgBouncer multiplexes them.
+    DB_POOL_SIZE: int = 2
+    DB_MAX_OVERFLOW: int = 3
+    DB_POOL_RECYCLE_SECONDS: int = 300
+    DB_CONNECT_TIMEOUT_SECONDS: int = 15
 
     # --- CORS ---
     CORS_ORIGINS: str = "http://localhost:5173"
@@ -39,11 +49,13 @@ class Settings(BaseSettings):
     # --- Logging ---
     LOG_LEVEL: str = "INFO"
 
-    @field_validator("DATABASE_URL")
+    @field_validator("DATABASE_URL", "DIRECT_DATABASE_URL")
     @classmethod
-    def normalize_database_url(cls, v: str) -> str:
+    def normalize_database_url(cls, v: str | None) -> str | None:
         # SQLAlchemy 2.x + psycopg require "postgresql+psycopg://", but
-        # Supabase/Render commonly hand out "postgres://" or "postgresql://".
+        # managed providers (Neon, Supabase) hand out "postgres://" or "postgresql://".
+        if v is None:
+            return v
         if v.startswith("postgres://"):
             v = v.replace("postgres://", "postgresql+psycopg://", 1)
         elif v.startswith("postgresql://") and "+psycopg" not in v:
@@ -51,8 +63,31 @@ class Settings(BaseSettings):
         return v
 
     @property
+    def migration_database_url(self) -> str:
+        return self.DIRECT_DATABASE_URL or self.DATABASE_URL
+
+    @model_validator(mode="after")
+    def validate_production(self) -> "Settings":
+        """Fail fast on unsafe production configuration instead of serving it."""
+        if self.APP_ENV != "production":
+            return self
+        problems: list[str] = []
+        if self.JWT_SECRET_KEY.startswith("change-this"):
+            problems.append("JWT_SECRET_KEY is still the .env.example placeholder")
+        for origin in self.cors_origins_list:
+            if origin == "*" or "localhost" in origin or "127.0.0.1" in origin:
+                problems.append(f"CORS_ORIGINS contains '{origin}'; set the deployed frontend origin")
+            elif not origin.startswith("https://"):
+                problems.append(f"CORS_ORIGINS entry '{origin}' must be https in production")
+        if self.DATABASE_URL.startswith("sqlite"):
+            problems.append("DATABASE_URL must be PostgreSQL in production")
+        if problems:
+            raise ValueError("Unsafe production configuration: " + "; ".join(problems))
+        return self
+
+    @property
     def cors_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        return [origin.strip().rstrip("/") for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     @property
     def is_production(self) -> bool:

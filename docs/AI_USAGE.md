@@ -31,7 +31,7 @@ AIService (application layer)
 
 **Default: mock provider.** `AI_PROVIDER=mock` by default (see `backend/.env.example`). This is a deliberate choice, not a fallback bolted on afterward: it means the entire platform — including the AI feature — runs, is fully testable, and is reviewable with zero API keys and zero cost. The mock provider returns deterministic responses suitable for local development, testing, and demonstration without requiring external API access.
 
-**Switching to a real model.** Set three environment variables (locally via .env or in production through Render environment variables):
+**Switching to a real model.** Set three environment variables (locally via .env or in production through the Vercel project's environment variables):
 ```
 AI_PROVIDER=openai_compatible
 AI_API_KEY=sk-...

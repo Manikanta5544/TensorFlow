@@ -6,7 +6,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-Latest-009688)
 ![React](https://img.shields.io/badge/React-19-61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-336791)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791)
 
 ## Overview
 
@@ -32,7 +32,7 @@ Rather than maximizing feature count, the implementation prioritizes clean abstr
 | Frontend | React 19, TypeScript (strict), Vite, TanStack Query, React Hook Form, Zod, Tailwind CSS |
 | Auth | JWT (python-jose), bcrypt (passlib) |
 | AI | OpenAI-compatible provider abstraction (Groq for production, mock provider for testing) |
-| Infra | GitHub Actions (CI/CD), Vercel (frontend), Render (backend), Supabase (Postgres) |
+| Infra | GitHub Actions (CI/CD), Vercel (frontend and API), Neon (Postgres) |
 
 ## Highlights
 
@@ -42,12 +42,12 @@ Rather than maximizing feature count, the implementation prioritizes clean abstr
 - AI-powered job description generation using an OpenAI-compatible provider abstraction
 - Repository, Service, Unit of Work  design patterns
 - SQLAlchemy 2.0 with Alembic migrations
-- PostgreSQL hosted on Supabase
+- PostgreSQL hosted on Neon
 - Structured logging and centralized exception handling
 - API versioning and OpenAPI documentation
 - Comprehensive validation using Pydantic v2 and Zod
 - GitHub Actions CI pipeline
-- Automated deployment with GitHub Actions, Render, and Vercel
+- Automated deployment with GitHub Actions and Vercel
 
 ## Features
 
@@ -72,8 +72,8 @@ Rather than maximizing feature count, the implementation prioritizes clean abstr
 | Service | Platform |
 |----------|----------|
 | Frontend | Vercel |
-| Backend | Render |
-| Database | Supabase PostgreSQL |
+| Backend | Vercel (FastAPI, Python 3.12) |
+| Database | Neon PostgreSQL (Singapore) |
 | CI | GitHub Actions |
 | API Documentation | FastAPI OpenAPI (Swagger UI) |
 
@@ -96,7 +96,6 @@ tensorflow-ai/
 │       ├── features/{auth,jobs,applications,dashboard,ai}
 │       └── shared/{components,hooks,lib,types,utils}
 ├── .github/workflows/ci-cd.yml
-├── render.yaml      
 └── docs/             
 ```
 
@@ -105,7 +104,7 @@ tensorflow-ai/
 ### Prerequisites
 - Python 3.12+
 - Node.js 20+
-- A PostgreSQL database (local, or a free [Supabase](https://supabase.com) project — see [DEPLOYMENT.md](docs/DEPLOYMENT.md))
+- A PostgreSQL database (local, or a free [Neon](https://neon.tech) project — see [DEPLOYMENT.md](docs/DEPLOYMENT.md))
 
 
 ### Backend
@@ -179,7 +178,7 @@ npm run build
 
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) — layered architecture, request lifecycle, module boundaries
 - [API.md](docs/API.md) — endpoint reference and response envelope contract
-- [DEPLOYMENT.md](docs/DEPLOYMENT.md) — step-by-step Supabase + Render + Vercel + CI/CD setup
+- [DEPLOYMENT.md](docs/DEPLOYMENT.md) — step-by-step Neon + Vercel + CI/CD setup
 - [AI_USAGE.md](docs/AI_USAGE.md) — how AI was used to build this, and how AI is used *in* the product
 - [DECISIONS.md](docs/DECISIONS.md) — six ADRs covering the major architectural choices
 - [CONTRIBUTING.md](docs/CONTRIBUTING.md) — git strategy, commit conventions, local dev workflow

@@ -9,7 +9,7 @@ feature/<short-description>
   ↑
 Pull Request → GitHub Actions (lint, typecheck, test, build, security audit)
   ↑
-Merge → Vercel/Render auto-deploy from main
+Merge → Vercel auto-deploys from main
 ```
 
 `main` is always deployable. All work happens on a `feature/*` branch and merges via PR once CI passes.

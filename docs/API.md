@@ -118,7 +118,7 @@ Returns `{ "generated_description": "..." }`. Uses whichever provider is configu
 Liveness probe — process is up. No dependency checks. Always `200` if the process is running.
 
 ### `GET /ready`
-Readiness probe — executes `SELECT 1` against the database. Returns `503` if the database is unreachable. Used by Render's health check (see `render.yaml`) and the CI/CD pipeline's post-deploy check.
+Readiness probe — executes `SELECT 1` against the database. Returns `503` if the database is unreachable. Used by the CI/CD pipeline's post-deploy check and `backend/scripts/smoke_live.py`.
 
 ---
 
