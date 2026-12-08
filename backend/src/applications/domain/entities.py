@@ -19,8 +19,8 @@ class ApplicationStatus(str, enum.Enum):
 class Application(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "applications"
     __table_args__ = (
-        # A candidate can only apply once per job — also our idempotency
-        # guard for double-submits (see DECISIONS.md: idempotency).
+        # A candidate can only apply once per job. This also guards double-submits
+        # and races; the service maps the violation to 409 ALREADY_APPLIED.
         UniqueConstraint("job_id", "candidate_id", name="uq_application_job_candidate"),
     )
 

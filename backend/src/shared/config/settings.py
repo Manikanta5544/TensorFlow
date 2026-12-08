@@ -85,6 +85,9 @@ class Settings(BaseSettings):
                 problems.append(f"CORS_ORIGINS entry '{origin}' must be https in production")
         if self.DATABASE_URL.startswith("sqlite"):
             problems.append("DATABASE_URL must be PostgreSQL in production")
+        if self.AI_PROVIDER == "openai_compatible" and not self.AI_API_KEY:
+            # Without this the factory would silently serve mock text to real users.
+            problems.append("AI_PROVIDER=openai_compatible requires AI_API_KEY")
         if problems:
             raise ValueError("Unsafe production configuration: " + "; ".join(problems))
         return self

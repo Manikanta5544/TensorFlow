@@ -1,28 +1,27 @@
-# TensorFlow  AI-Job-Board
+# TensorFlow AI Job Board
 
 > AI-assisted Job Board built with FastAPI, React, PostgreSQL, and LLM-powered job description generation.
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
-![FastAPI](https://img.shields.io/badge/FastAPI-Latest-009688)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688)
 ![React](https://img.shields.io/badge/React-19-61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791)
 
 ## Overview
 
-TensorFlow AI is a production-inspired full-stack job board that connects recruiters and candidates through a modern, scalable web platform. Recruiters can create and manage job postings, generate high-quality job descriptions using AI, and review applicants, while candidates can discover opportunities, apply for roles, and track their applications.
+A job board with two roles. Recruiters post jobs, draft descriptions with an LLM (Groq, via an OpenAI-compatible API) and review applicants. Candidates search jobs, apply once per job and track their status.
 
-The project emphasizes clean architecture, maintainability, type safety, and production-oriented engineering practices over feature quantity. It demonstrates how a small engineering team could design, build, test, and deploy a scalable MVP using modern technologies and industry-standard development workflows.
+It is a single-developer portfolio project: one FastAPI service, one React SPA, one Postgres database, all on free tiers. What it shows is the engineering around the features: layered backend, role-based access, concurrency-safe applications, CI, and a deployment that stays up. What it does not have is listed under [Known limitations](#known-limitations).
 
 **Live Demo:** [TensorFlow AI](https://tensor-flow-eight.vercel.app)
 
-**API Documentation:** [Swagger UI](https://tensorflow-ai-backend.onrender.com/api/docs)
+**API Documentation:** [Swagger UI](https://tensorflow-api.vercel.app/api/docs)  
+**Production review:** [docs/PRODUCTION_REVIEW.md](docs/PRODUCTION_REVIEW.md) (measured results and open risks)
 
 ## Architecture Philosophy
 
-The application follows a production-oriented architecture that emphasizes separation of concerns, maintainability, and scalability. The backend adopts a layered architecture with clear domain boundaries, while the frontend follows a feature-first structure for modularity and long-term maintainability.
-
-Rather than maximizing feature count, the implementation prioritizes clean abstractions, consistent API design, comprehensive validation, and engineering practices that translate well to production systems.
+The backend is split by feature (`auth`, `jobs`, `applications`, `ai`), and each feature has the same four layers: API, application service, domain, infrastructure. The frontend is organised by feature too. Details and the reasoning are in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and [DECISIONS.md](docs/DECISIONS.md).
 
 ## Stack
 
@@ -30,7 +29,7 @@ Rather than maximizing feature count, the implementation prioritizes clean abstr
 |---|---|
 | Backend | FastAPI, SQLAlchemy 2.x, Alembic, Pydantic v2, PostgreSQL |
 | Frontend | React 19, TypeScript (strict), Vite, TanStack Query, React Hook Form, Zod, Tailwind CSS |
-| Auth | JWT (python-jose), bcrypt (passlib) |
+| Auth | JWT (PyJWT), bcrypt |
 | AI | OpenAI-compatible provider abstraction (Groq for production, mock provider for testing) |
 | Infra | GitHub Actions (CI/CD), Vercel (frontend and API), Neon (Postgres) |
 
@@ -188,6 +187,14 @@ npm run build
 To prioritize quality over breadth, the application intentionally focuses on the core hiring workflow. Features such as refresh-token rotation, background workers, real-time notifications, recommendation engines, analytics dashboards, caching layers, and microservices were intentionally excluded to keep the implementation cohesive and production-ready within the project's scope.
 
 The rationale behind each architectural and scope decision is documented in `docs/DECISIONS.md`.
+
+## Known limitations
+
+- No rate limiting on login and registration (serverless instances share no memory; needs a database-backed throttle or a platform firewall rule).
+- Open registration; no email verification, no password reset.
+- Access tokens live in `localStorage` and cannot be revoked before they expire.
+- Demo accounts are shared and public; the demo data is reset periodically.
+- Job search is a `LIKE` scan, fine for hundreds of rows, not for millions.
 
 ## Future Improvements
 

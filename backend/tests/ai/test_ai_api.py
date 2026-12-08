@@ -63,3 +63,29 @@ def test_global_daily_limit(client, recruiter_headers, monkeypatch):
     monkeypatch.setattr(get_settings(), "AI_DAILY_LIMIT_GLOBAL", 1)
     assert _generate(client, recruiter_headers).status_code == 200
     assert _generate(client, recruiter_headers).status_code == 429
+
+
+def test_provider_failure_is_502_and_never_leaks_upstream_body(client, recruiter_headers, monkeypatch):
+    import httpx
+
+    from src.ai.infrastructure import providers
+
+    def fake_post(*_a, **_k):
+        req = httpx.Request("POST", "https://api.groq.example/openai/v1/chat/completions")
+        return httpx.Response(401, request=req, json={"error": "Invalid API Key sk-leaky-secret"})
+
+    monkeypatch.setattr(providers.httpx, "post", fake_post)
+    monkeypatch.setattr(
+        "src.ai.application.service.get_llm_provider",
+        lambda: providers.OpenAICompatibleProvider(
+            api_key="k", base_url="https://api.groq.example/openai/v1", model="m"
+        ),
+    )
+    resp = client.post(
+        "/api/v1/ai/job-description",
+        json={"role_title": "QA Engineer", "experience_level": "mid", "key_skills": ["Python"]},
+        headers=recruiter_headers,
+    )
+    assert resp.status_code == 502
+    assert resp.json()["error"]["code"] == "AI_PROVIDER_ERROR"
+    assert "sk-leaky-secret" not in resp.text

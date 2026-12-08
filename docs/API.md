@@ -84,7 +84,7 @@ Recruiter only. Returns *all* of the caller's own non-deleted jobs, including cl
 ## Applications
 
 ### `POST /jobs/{job_id}/applications`
-Candidate only. Body: `{ "cover_letter": "...", "resume_text": "..." }` (`resume_text` required, ≥20 chars; `cover_letter` optional). Applying twice to the same job returns `409 ALREADY_APPLIED` (idempotency guard via a DB unique constraint — see ADR in DECISIONS.md's Scope Control on idempotency). Returns `201`.
+Candidate only. Body: `{ "cover_letter": "...", "resume_text": "..." }` (`resume_text` required, ≥20 chars; `cover_letter` optional). Applying twice to the same job returns `409 ALREADY_APPLIED` (enforced by a unique constraint on `(job_id, candidate_id)`, so simultaneous requests also get a 409). Returns `201`.
 
 ### `GET /jobs/{job_id}/applications`
 Recruiter only, must own the job. Lists all applications for that job.

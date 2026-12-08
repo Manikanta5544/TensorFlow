@@ -46,3 +46,9 @@ def test_migration_url_prefers_direct():
     assert "-pooler" not in s.migration_database_url
     assert s.migration_database_url.startswith("postgresql+psycopg://")
     assert make().migration_database_url == make().DATABASE_URL
+
+
+def test_production_rejects_real_ai_provider_without_key():
+    with pytest.raises(ValidationError):
+        make(AI_PROVIDER="openai_compatible", AI_API_KEY=None)
+    assert make(AI_PROVIDER="openai_compatible", AI_API_KEY="k").AI_PROVIDER == "openai_compatible"

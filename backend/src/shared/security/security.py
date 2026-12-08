@@ -6,21 +6,25 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from jose import JWTError, jwt
-from passlib.context import CryptContext
+import bcrypt
+import jwt
 
 from src.shared.config.settings import get_settings
 
 settings = get_settings()
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def hash_password(plain_password: str) -> str:
-    return _pwd_context.hash(plain_password)
+    # bcrypt only uses the first 72 bytes; the API schema rejects longer passwords
+    # so nothing is silently truncated.
+    return bcrypt.hashpw(plain_password.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return _pwd_context.verify(plain_password, hashed_password)
+    try:
+        return bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
+    except ValueError:  # over-long input or a malformed stored hash: never authenticate
+        return False
 
 
 def create_access_token(*, subject: str | uuid.UUID, role: str) -> str:
@@ -42,7 +46,12 @@ class TokenPayload:
 
 
 def decode_access_token(token: str) -> TokenPayload:
-    payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    payload = jwt.decode(
+        token,
+        settings.JWT_SECRET_KEY,
+        algorithms=[settings.JWT_ALGORITHM],
+        options={"require": ["exp", "sub", "role"]},
+    )
     if payload.get("type") != "access":
-        raise JWTError("Invalid token type")
+        raise jwt.InvalidTokenError("Invalid token type")
     return TokenPayload(sub=payload["sub"], role=payload["role"])

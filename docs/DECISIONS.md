@@ -54,15 +54,15 @@ Each ADR documents context, the decision, alternatives considered, tradeoffs, an
 
 ## ADR-004: JWT with two-role RBAC, 24-hour access tokens, no refresh-token rotation
 
-**Context.** The platform has two distinct actors (recruiter, candidate) with materially different permissions, and needs stateless, horizontally-scalable auth suitable for a serverless-adjacent deployment (Render can spin multiple instances with no shared session store).
+**Context.** The platform has two distinct actors (recruiter, candidate) with materially different permissions, and needs stateless, horizontally-scalable auth suitable for a serverless-adjacent deployment (serverless instances share no memory, so there is no shared session store).
 
-**Decision.** JWT access tokens (HS256, 24-hour expiry) carry `sub` (user id) and `role`. A `require_role(...)` dependency factory gates recruiter-only and candidate-only endpoints. No refresh tokens, no rotation.
+**Decision.** JWT access tokens (HS256; 24-hour default in code, 8 hours in the production environment) carry `sub` (user id) and `role`. A `require_role(...)` dependency factory gates recruiter-only and candidate-only endpoints. No refresh tokens, no rotation.
 
 **Alternatives considered.**
 - *Server-side sessions (cookie + session store)*: requires a session store (Redis or a sessions table) purely for auth, adding infrastructure for a scope this small, and complicates horizontal scaling (sticky sessions or a shared store).
 - *Short-lived (15 min) access token + refresh token rotation*: the more production-typical choice for a consumer app with long-lived sessions and a meaningful blast-radius-reduction need. Explicitly deferred — see Scope Control below.
 
-**Tradeoffs.** A 24-hour token that's stolen is valid for up to 24 hours with no revocation mechanism short of rotating the server's signing secret (which invalidates every session). This is a real security tradeoff, accepted here because: (a) there's no sensitive PII or payment data behind these endpoints, (b) the assessment's 3-day scope doesn't accommodate building and testing a rotation flow correctly (rotation bugs are a common source of "logged out randomly" and "session fixation" issues), and (c) it's explicitly documented rather than silently shipped.
+**Tradeoffs.** A 24-hour token that's stolen is valid for up to 24 hours with no revocation mechanism short of rotating the server's signing secret (which invalidates every session). This is a real security tradeoff, accepted here because: (a) the data behind these endpoints is limited to names, emails and pasted resume text (that is PII, so it is a real exposure, but there are no payments or government identifiers), (b) the assessment's 3-day scope doesn't accommodate building and testing a rotation flow correctly (rotation bugs are a common source of "logged out randomly" and "session fixation" issues), and (c) it's explicitly documented rather than silently shipped.
 
 **Consequences.** If this were to go further toward production, refresh-token rotation with a `refresh_tokens` table (token family tracking, reuse detection) would be the very next security investment — noted here so it isn't mistaken for an oversight.
 
@@ -109,6 +109,7 @@ To ship something polished within the assessment window rather than something br
 
 - **Admin role** — two roles (recruiter, candidate) cover the platform's core value; a third role with its own permission surface would roughly double the RBAC test matrix for no functional gain in this submission.
 - **Refresh-token rotation** — see ADR-004.
+- **Idempotency keys** — applying twice is prevented by a unique constraint on `(job_id, candidate_id)`; a second attempt (or a simultaneous one) returns `409 ALREADY_APPLIED`. Generic idempotency keys for retried POSTs were not needed.
 - **Real-time notifications, chat** — no clear business requirement for either in a job board's core loop (post → search → apply → review).
 - **Analytics dashboards, recommendation engines** — genuinely valuable in a mature product, but each is its own multi-day project; building either shallowly would look worse than not building it.
 - **Background workers, caching layers, Kubernetes, Docker Compose, a `/metrics` endpoint** — real production concerns at scale, but premature for a single-instance, low-traffic submission; adding them here would be complexity theater rather than a signal of judgment.

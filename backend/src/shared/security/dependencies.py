@@ -1,8 +1,8 @@
 from uuid import UUID
 
+import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError
 from sqlalchemy.orm import Session
 
 from src.auth.domain.entities import User, UserRole
@@ -23,7 +23,7 @@ def get_current_user(
 
     try:
         token_payload = decode_access_token(credentials.credentials)
-    except JWTError as exc:
+    except (jwt.PyJWTError, ValueError, KeyError) as exc:
         raise UnauthorizedError("Invalid or expired token.", code="INVALID_TOKEN") from exc
 
     user = SqlAlchemyUserRepository(db).get_by_id(UUID(token_payload.sub))

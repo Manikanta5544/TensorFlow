@@ -1,0 +1,43 @@
+name: Reset demo data
+
+# Public registration is open, so the demo database slowly fills with strangers'
+# accounts and test data. This restores the same seeded demo weekly.
+# It DELETES ALL DATA in the database behind DATABASE_URL_DIRECT. Use only on a
+# portfolio/demo database.
+
+on:
+  schedule:
+    - cron: "0 22 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-reseed
+  cancel-in-progress: false
+
+jobs:
+  reseed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Reseed
+        env:
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
+        run: |
+          if [ -z "$DATABASE_URL_DIRECT" ]; then echo "DATABASE_URL_DIRECT not set; skipping."; exit 0; fi
+          export DATABASE_URL="$DATABASE_URL_DIRECT"
+          export JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          alembic upgrade head
+          python -m seed.seed --reset --confirm

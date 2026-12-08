@@ -3,7 +3,7 @@ import logging
 import httpx
 
 from src.ai.domain.provider import CompletionRequest, CompletionResult, LLMProvider
-from src.shared.exceptions.exceptions import AppError
+from src.shared.exceptions.exceptions import UpstreamError
 
 logger = logging.getLogger("tensorflow.ai")
 
@@ -48,9 +48,22 @@ class OpenAICompatibleProvider(LLMProvider):
             body = response.json()
             text = body["choices"][0]["message"]["content"]
             return CompletionResult(text=text, provider="openai_compatible", model=self.model)
-        except (httpx.HTTPError, KeyError, IndexError) as exc:
-            logger.error("ai_provider_call_failed", extra={"extra_fields": {"error": str(exc)}})
-            raise AppError(
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+            # Log what an operator needs (upstream status, error type) but never
+            # the response body or headers, which can echo credentials.
+            upstream_status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            logger.error(
+                "ai_provider_call_failed",
+                extra={
+                    "extra_fields": {
+                        "provider_host": httpx.URL(self.base_url).host,
+                        "model": self.model,
+                        "upstream_status": upstream_status,
+                        "error_type": type(exc).__name__,
+                    }
+                },
+            )
+            raise UpstreamError(
                 "The AI provider is currently unavailable. Please try again shortly.",
                 code="AI_PROVIDER_ERROR",
             ) from exc

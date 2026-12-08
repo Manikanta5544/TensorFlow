@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from src.auth.domain.entities import UserRole
 
@@ -9,10 +9,17 @@ class RegisterRequest(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=8, max_length=72)  # bcrypt's hard limit is 72 bytes
     full_name: str = Field(min_length=2, max_length=255)
     role: UserRole
     company_name: str | None = Field(default=None, max_length=255)
+
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt(cls, v: str) -> str:
+        if len(v.encode()) > 72:
+            raise ValueError("password must be at most 72 bytes")
+        return v
 
     @model_validator(mode="after")
     def validate_recruiter_company(self) -> "RegisterRequest":

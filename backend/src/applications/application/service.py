@@ -22,8 +22,8 @@ class ApplicationService:
         # Ensures the job exists and is not soft-deleted (raises NotFoundError otherwise).
         self.job_service.get_job(job_id)
 
-        # Idempotency: applying twice to the same job is a conflict, not a
-        # silent duplicate row — see DECISIONS.md on idempotency.
+        # Applying twice to the same job is a conflict, not a silent duplicate.
+        # This pre-check gives the friendly path; the unique constraint below is the real guard.
         if self.repo.get_by_job_and_candidate(job_id, candidate_id):
             raise ConflictError("You have already applied to this job.", code="ALREADY_APPLIED")
 
