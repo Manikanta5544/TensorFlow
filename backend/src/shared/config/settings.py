@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     AI_API_KEY: str | None = None
     AI_BASE_URL: str = "https://api.openai.com/v1"
     AI_MODEL: str = "gpt-4o-mini"
+    # Spend guards, stored in the database so they hold across serverless
+    # instances. Registration is open, so anyone can become a recruiter.
+    AI_DAILY_LIMIT_PER_USER: int = 20
+    AI_DAILY_LIMIT_GLOBAL: int = 300
 
     # --- Logging ---
     LOG_LEVEL: str = "INFO"

@@ -51,7 +51,12 @@ Reset to a clean demo later: `python -m seed.seed --reset --confirm` (deletes ev
    | `DATABASE_URL` | `<POOLED_URL>` |
    | `JWT_SECRET_KEY` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
    | `CORS_ORIGINS` | your frontend URL, e.g. `https://tensor-flow-eight.vercel.app` (https, no trailing slash) |
-   | `AI_PROVIDER` | `mock` (or `openai_compatible` plus `AI_API_KEY`) |
+   | `AI_PROVIDER` | `openai_compatible` (or `mock` for no LLM) |
+   | `AI_API_KEY` | your Groq key (mark Sensitive) |
+   | `AI_BASE_URL` | `https://api.groq.com/openai/v1` |
+   | `AI_MODEL` | `llama-3.3-70b-versatile` |
+   | `ACCESS_TOKEN_EXPIRE_MINUTES` | `480` (no refresh tokens, so keep it short) |
+   | `AI_DAILY_LIMIT_PER_USER` / `AI_DAILY_LIMIT_GLOBAL` | optional, default `20` / `300` AI calls per 24 h |
 
    `DIRECT_DATABASE_URL` is only for migrations on your laptop or CI; do not set it on Vercel.
 4. Deploy. Note the URL → `<API_URL>`. If the build fails at boot with `Unsafe production configuration`, the guard is rejecting a placeholder secret, a non-https/localhost CORS origin or a non-Postgres URL: fix the variable.
@@ -71,7 +76,7 @@ All checks must pass (liveness, DB readiness, seeded jobs, login, token auth, RB
 
 ## 6. CI post-deploy check
 
-GitHub → Settings → Secrets → Actions: secret `BACKEND_URL` = `<API_URL>`. After each push to `main` the pipeline curls `/health` and `/ready`. Without it the job skips.
+GitHub → Settings → Secrets → Actions: secret `BACKEND_URL` = `<API_URL>`. After each push to `main` the pipeline polls `/health` and `/ready` for up to 3 minutes (the deploy may still be building). Without the secret the job skips. Point it at the **new** Vercel API URL; a stale URL (for example the old Render service) makes this job fail.
 
 ## Operations
 
@@ -84,7 +89,8 @@ GitHub → Settings → Secrets → Actions: secret `BACKEND_URL` = `<API_URL>`.
 
 ## Known limitations
 
-- **Open registration, no rate limiting.** Serverless instances do not share memory, so an in-process limiter would not work. Mitigate with a Vercel WAF rate-limit rule if your plan offers it, or add Redis.
+- **Open registration.** AI calls are capped per user and globally per day (stored in the database, so it works across instances), but other endpoints have no rate limit.
+- **No general rate limiting.** Serverless instances do not share memory, so an in-process limiter would not work. Mitigate with a Vercel WAF rate-limit rule if your plan offers it, or add Redis.
 - **24-hour access tokens, no refresh rotation** (ADR-004).
 - **Hobby plan is non-commercial**, and quotas are shared across your Vercel account.
 - Python on Vercel is a function: 4.5 MB request bodies, read-only filesystem, no background tasks.
