@@ -32,7 +32,7 @@ Every endpoint returns one of two shapes.
 
 ## Authentication
 
-Send `Authorization: Bearer <access_token>` on any authenticated endpoint. Tokens are issued by `/auth/login` and `/auth/register`, last 24 hours (see ADR-004), and carry the user's role — endpoints marked "Recruiter" or "Candidate" below reject the other role with `403 INSUFFICIENT_ROLE`.
+Send `Authorization: Bearer <access_token>` on any authenticated endpoint. Tokens are issued by `/auth/login` and `/auth/register`, last 8 hours by default (see ADR-004), and are revoked by `POST /auth/logout`, and carry the user's role — endpoints marked "Recruiter" or "Candidate" below reject the other role with `403 INSUFFICIENT_ROLE`.
 
 ---
 
@@ -53,6 +53,12 @@ Public. Body:
 
 ### `POST /auth/login`
 Public. Body: `{ "email": "...", "password": "..." }`. Returns `{ user, access_token, token_type }`. Wrong password and unknown email both return `401 INVALID_CREDENTIALS` (no user-enumeration).
+
+### `POST /auth/logout`
+Authenticated. Returns `204`. Signs the user out everywhere: every token issued to them stops working.
+
+Password rules (registration): 10 to 72 bytes, not a common password, not built from the email name.
+Throttling: registration is limited per network address, failed logins are counted per address+email and per email, and a locked-out identity gets `429 RATE_LIMITED` with a `Retry-After` header, even for the correct password.
 
 ### `GET /auth/me`
 Authenticated. Returns the current user.
@@ -136,6 +142,8 @@ Readiness probe — executes `SELECT 1` against the database. Returns `503` if t
 | `APPLICATION_NOT_FOUND` | 404 | Application doesn't exist |
 | `EMAIL_TAKEN` | 409 | Registration with an already-used email |
 | `ALREADY_APPLIED` | 409 | Duplicate application to the same job |
+| `JOB_LIMIT_REACHED` | 409 | Recruiter already has the maximum number of open jobs |
+| `RATE_LIMITED` | 429 | Too many requests; see the `Retry-After` header |
 | `COMPANY_REQUIRED` | 409 | Recruiter registration without `company_name` |
-| `AI_PROVIDER_ERROR` | 400 | The configured AI provider call failed |
+| `AI_PROVIDER_ERROR` | 502 | The configured AI provider call failed |
 | `INTERNAL_ERROR` | 500 | Unhandled server error (logged with full traceback server-side) |

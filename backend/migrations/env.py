@@ -12,6 +12,7 @@ from src.auth.domain import entities as auth_entities  # noqa: F401
 from src.jobs.domain import entities as jobs_entities  # noqa: F401
 from src.shared.config.settings import get_settings
 from src.shared.database.session import Base
+from src.shared.ratelimit import models as ratelimit_models  # noqa: F401
 
 # Alembic Config object
 config = context.config

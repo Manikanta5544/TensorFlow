@@ -12,7 +12,11 @@ export const registerSchema = z
     email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
     password: z
       .string()
-      .min(8, 'Password must be at least 8 characters')
+      .min(10, 'Password must be at least 10 characters')
+      .refine(
+        (value) => new TextEncoder().encode(value).length <= 72,
+        'Password is too long (72 bytes maximum)',
+      )
       .regex(/[A-Z]/, 'Include at least one uppercase letter')
       .regex(/[0-9]/, 'Include at least one number'),
     role: z.enum(['recruiter', 'candidate']),

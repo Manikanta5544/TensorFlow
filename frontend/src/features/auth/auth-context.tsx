@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { apiClient } from '@/shared/lib/api-client'
+import { apiClient, AUTH_EXPIRED_EVENT, TOKEN_KEY } from '@/shared/lib/api-client'
 import type { ApiEnvelope, User } from '@/shared/types'
 
 interface AuthContextValue {
@@ -18,8 +18,6 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
-
-const TOKEN_KEY = 'tensorflow_token'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -35,12 +33,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false))
   }, [])
 
+  useEffect(() => {
+    const onExpired = () => setUser(null)
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired)
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired)
+  }, [])
+
   const login = useCallback((token: string, nextUser: User) => {
     localStorage.setItem(TOKEN_KEY, token)
     setUser(nextUser)
   }, [])
 
   const logout = useCallback(() => {
+    // Revoke server-side (best effort), then forget the token locally either way.
+    // The token is captured first: request interceptors run asynchronously, after the removal below.
+    const token = localStorage.getItem(TOKEN_KEY)
+    if (token) {
+      apiClient
+        .post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } })
+        .catch(() => undefined)
+    }
     localStorage.removeItem(TOKEN_KEY)
     setUser(null)
   }, [])

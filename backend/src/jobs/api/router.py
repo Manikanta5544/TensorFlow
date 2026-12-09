@@ -10,6 +10,7 @@ from src.jobs.application.service import JobService
 from src.jobs.domain.entities import EmploymentType, ExperienceLevel
 from src.jobs.domain.repository import JobFilters
 from src.shared.database.session import get_db
+from src.shared.ratelimit import limiter, rules
 from src.shared.responses.envelope import Meta, ok
 from src.shared.security.dependencies import require_role
 
@@ -22,6 +23,12 @@ def create_job(
     current_user: User = Depends(require_role(UserRole.RECRUITER)),
     db: Session = Depends(get_db),
 ):
+    limiter.hit(
+        db,
+        rules.jobs_per_user(),
+        str(current_user.id),
+        message="You are posting jobs too quickly. Please try again later.",
+    )
     job = JobService(db).create_job(recruiter_id=current_user.id, **payload.model_dump())
     return ok(JobResponse.model_validate(job).model_dump())
 

@@ -52,19 +52,21 @@ Each ADR documents context, the decision, alternatives considered, tradeoffs, an
 
 ---
 
-## ADR-004: JWT with two-role RBAC, 24-hour access tokens, no refresh-token rotation
+## ADR-004: JWT with two-role RBAC, 8-hour access tokens, server-side revocation
 
 **Context.** The platform has two distinct actors (recruiter, candidate) with materially different permissions, and needs stateless, horizontally-scalable auth suitable for a serverless-adjacent deployment (serverless instances share no memory, so there is no shared session store).
 
-**Decision.** JWT access tokens (HS256; 24-hour default in code, 8 hours in the production environment) carry `sub` (user id) and `role`. A `require_role(...)` dependency factory gates recruiter-only and candidate-only endpoints. No refresh tokens, no rotation.
+**Decision.** JWT access tokens (HS256, 8 hours) carry `sub` (user id), `role` and `ver` (the user's `token_version`). `get_current_user` loads the user on every request and rejects the token if `ver` no longer matches, so `POST /auth/logout` (which increments `token_version`) revokes every outstanding token at once. A `require_role(...)` dependency factory gates recruiter-only and candidate-only endpoints. No refresh tokens.
 
 **Alternatives considered.**
 - *Server-side sessions (cookie + session store)*: requires a session store (Redis or a sessions table) purely for auth, adding infrastructure for a scope this small, and complicates horizontal scaling (sticky sessions or a shared store).
 - *Short-lived (15 min) access token + refresh token rotation*: the more production-typical choice for a consumer app with long-lived sessions and a meaningful blast-radius-reduction need. Explicitly deferred — see Scope Control below.
 
-**Tradeoffs.** A 24-hour token that's stolen is valid for up to 24 hours with no revocation mechanism short of rotating the server's signing secret (which invalidates every session). This is a real security tradeoff, accepted here because: (a) the data behind these endpoints is limited to names, emails and pasted resume text (that is PII, so it is a real exposure, but there are no payments or government identifiers), (b) the assessment's 3-day scope doesn't accommodate building and testing a rotation flow correctly (rotation bugs are a common source of "logged out randomly" and "session fixation" issues), and (c) it's explicitly documented rather than silently shipped.
+**Tradeoffs.** A stolen token is valid for up to 8 hours unless the owner signs out (revocation is all-or-nothing per user, not per device). The token lives in `localStorage`, so the defence against theft is the enforced Content Security Policy on the SPA, not the storage location. `HttpOnly` cookies were not used because the SPA and API are on different `*.vercel.app` hosts: `vercel.app` is on the Public Suffix List, so they are cross-site, and browsers increasingly block third-party cookies. With a custom domain shared by both (for example `app.example.com` and `api.example.com`) a `SameSite=Lax` `HttpOnly` cookie plus an Origin check becomes the better design, and the `get_current_user` dependency is the only place that would change.
 
-**Consequences.** If this were to go further toward production, refresh-token rotation with a `refresh_tokens` table (token family tracking, reuse detection) would be the very next security investment — noted here so it isn't mistaken for an oversight.
+**Abuse control.** Rate limits live in Postgres (`rate_limit_counters`, one atomic upsert per check) because serverless instances share no memory. Login failures are counted per address+email and per email, with the lock-out check run before the bcrypt comparison so a flood cannot burn CPU. Unknown emails run a dummy bcrypt check so response time does not reveal which emails exist. The client address comes from `X-Forwarded-For` only when `TRUST_PROXY_HEADERS` is on (automatic on Vercel, which overwrites the header).
+
+**Consequences.** Refresh-token rotation remains out of scope; with 8-hour tokens and revocation it is not the next risk to buy down.
 
 ---
 
@@ -114,3 +116,19 @@ To ship something polished within the assessment window rather than something br
 - **Analytics dashboards, recommendation engines** — genuinely valuable in a mature product, but each is its own multi-day project; building either shallowly would look worse than not building it.
 - **Background workers, caching layers, Kubernetes, Docker Compose, a `/metrics` endpoint** — real production concerns at scale, but premature for a single-instance, low-traffic submission; adding them here would be complexity theater rather than a signal of judgment.
 - **`skills`/`resumes`/`saved_jobs` tables and the Resume Match Analyzer AI feature** from the original architecture proposal — cut to keep the four shipped features (auth, jobs, applications, one AI feature) deep and fully tested rather than six features shipped shallowly. The `resume_text` field on `applications` captures the same information a `resumes` table would, without the extra join.
+
+## ADR-005: Cold-cache type checking and exact form-typing dependencies
+
+**Context.** A Vercel build failed with TypeScript errors in two react-hook-form
+screens while CI was green. Cause: `@hookform/resolvers` 7.x types resolvers
+against the schema's *input* and *output* types separately; forms with
+defaulted or coerced fields no longer satisfied the single-type `useForm<T>()`.
+CI missed it because the type check ran incrementally with a cached build info.
+
+**Decision.** Forms declare `useForm<z.input<S>, unknown, z.output<S>>`;
+`@hookform/resolvers` is pinned to an exact version (this typing does not
+compile against 3.x); CI type-checks with `tsc -b --force` after deleting the
+incremental cache; Node is pinned via `frontend/.nvmrc` and `engines`.
+
+**Consequence.** Resolver upgrades arrive as Dependabot PRs and are validated by
+a cold type check and build before merge, the same way Vercel builds them.

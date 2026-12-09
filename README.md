@@ -190,11 +190,10 @@ The rationale behind each architectural and scope decision is documented in `doc
 
 ## Known limitations
 
-- No rate limiting on login and registration (serverless instances share no memory; needs a database-backed throttle or a platform firewall rule).
-- Open registration; no email verification, no password reset.
-- Access tokens live in `localStorage` and cannot be revoked before they expire.
+- Registration is open and unverified (no email verification, no password reset). Abuse is bounded by database-backed rate limits and per-recruiter quotas, not prevented.
+- Access tokens live in `localStorage` (ADR-004 explains why not cookies on `*.vercel.app`); the SPA ships an enforced Content Security Policy and tokens can be revoked with sign-out.
 - Demo accounts are shared and public; the demo data is reset periodically.
-- Job search is a `LIKE` scan, fine for hundreds of rows, not for millions.
+- Rate limiting is fixed-window: a burst up to twice the limit is possible across a window boundary.
 
 ## Future Improvements
 

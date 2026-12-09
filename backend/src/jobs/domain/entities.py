@@ -1,7 +1,7 @@
 import enum
 import uuid
 
-from sqlalchemy import Enum, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import DDL, Enum, ForeignKey, Index, Integer, String, Text, event
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.database.mixins import TimestampMixin, UUIDPrimaryKeyMixin
@@ -34,6 +34,23 @@ class Job(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         Index("ix_jobs_title", "title"),
         Index("ix_jobs_location", "location"),
         Index("ix_jobs_status", "status"),
+        # Job search is ILIKE '%term%', which a btree cannot serve. Trigram GIN
+        # indexes can. On non-Postgres databases these are ordinary indexes.
+        Index(
+            "ix_jobs_title_trgm", "title", postgresql_using="gin", postgresql_ops={"title": "gin_trgm_ops"}
+        ),
+        Index(
+            "ix_jobs_description_trgm",
+            "description",
+            postgresql_using="gin",
+            postgresql_ops={"description": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_jobs_location_trgm",
+            "location",
+            postgresql_using="gin",
+            postgresql_ops={"location": "gin_trgm_ops"},
+        ),
     )
 
     recruiter_id: Mapped[uuid.UUID] = mapped_column(
@@ -61,3 +78,12 @@ class Job(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     # Soft delete, per the brief's "soft deletes where appropriate".
     is_deleted: Mapped[bool] = mapped_column(default=False, nullable=False, index=True)
+
+
+# The trigram operator class needs this extension before the indexes are created.
+# (Alembic migrations create it explicitly; this covers Base.metadata.create_all.)
+event.listen(
+    Base.metadata,
+    "before_create",
+    DDL("CREATE EXTENSION IF NOT EXISTS pg_trgm").execute_if(dialect="postgresql"),
+)

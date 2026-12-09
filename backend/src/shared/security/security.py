@@ -20,6 +20,16 @@ def hash_password(plain_password: str) -> str:
     return bcrypt.hashpw(plain_password.encode(), bcrypt.gensalt()).decode()
 
 
+# A real bcrypt hash of a throw-away string. Verifying against it for unknown emails
+# makes "no such user" cost the same as "wrong password", so response time does not
+# reveal which emails are registered.
+DUMMY_PASSWORD_HASH = "$2b$12$2GlsrO0ATdbbCkrxJJ5.IecVLfl8CELsaNF5s8h8ll8rRp9COOZAa"
+
+
+def burn_password_check(plain_password: str) -> None:
+    verify_password(plain_password, DUMMY_PASSWORD_HASH)
+
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     try:
         return bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
@@ -27,11 +37,12 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
-def create_access_token(*, subject: str | uuid.UUID, role: str) -> str:
+def create_access_token(*, subject: str | uuid.UUID, role: str, token_version: int = 0) -> str:
     expire = datetime.now(UTC) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     payload: dict[str, Any] = {
         "sub": str(subject),
         "role": role,
+        "ver": token_version,
         "exp": expire,
         "iat": datetime.now(UTC),
         "type": "access",
@@ -40,9 +51,10 @@ def create_access_token(*, subject: str | uuid.UUID, role: str) -> str:
 
 
 class TokenPayload:
-    def __init__(self, sub: str, role: str):
+    def __init__(self, sub: str, role: str, ver: int = 0):
         self.sub = sub
         self.role = role
+        self.ver = ver
 
 
 def decode_access_token(token: str) -> TokenPayload:
@@ -54,4 +66,5 @@ def decode_access_token(token: str) -> TokenPayload:
     )
     if payload.get("type") != "access":
         raise jwt.InvalidTokenError("Invalid token type")
-    return TokenPayload(sub=payload["sub"], role=payload["role"])
+    # Tokens issued before revocation support carry no "ver"; treat as version 0.
+    return TokenPayload(sub=payload["sub"], role=payload["role"], ver=int(payload.get("ver", 0)))

@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 
 def _load_env_test() -> None:
@@ -23,14 +23,26 @@ from src.main import app  # noqa: E402
 from src.shared.database.session import Base, get_db  # noqa: E402
 
 
-@pytest.fixture()
-def db_session():
-    """A fresh in-memory SQLite DB per test — fast, isolated, zero setup."""
-    engine = create_engine(
+def _make_engine():
+    """In-memory SQLite by default. Set TEST_DATABASE_URL to run the same suite on
+    PostgreSQL (CI does), because SQLite hides Postgres-only behaviour."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if url:
+        if url.startswith(("postgres://", "postgresql://")):
+            url = "postgresql+psycopg://" + url.split("://", 1)[1]
+        return create_engine(url, poolclass=NullPool)
+    return create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+
+
+@pytest.fixture()
+def db_session():
+    """A fresh schema per test: fast, isolated, zero setup."""
+    engine = _make_engine()
+    Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = TestingSessionLocal()
@@ -39,6 +51,7 @@ def db_session():
     finally:
         session.close()
         Base.metadata.drop_all(bind=engine)
+        engine.dispose()
 
 
 @pytest.fixture()

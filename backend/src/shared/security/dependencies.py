@@ -27,7 +27,7 @@ def get_current_user(
         raise UnauthorizedError("Invalid or expired token.", code="INVALID_TOKEN") from exc
 
     user = SqlAlchemyUserRepository(db).get_by_id(UUID(token_payload.sub))
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.token_version != token_payload.ver:
         raise UnauthorizedError("Invalid or expired token.", code="INVALID_TOKEN")
 
     return user

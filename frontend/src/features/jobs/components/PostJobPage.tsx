@@ -27,7 +27,8 @@ const postJobSchema = z
       !data.salary_min || !data.salary_max || Number(data.salary_min) <= Number(data.salary_max),
     { message: "Minimum salary can't exceed the maximum", path: ['salary_max'] },
   )
-type PostJobFormValues = z.infer<typeof postJobSchema>
+type PostJobFormInput = z.input<typeof postJobSchema>
+type PostJobFormValues = z.output<typeof postJobSchema>
 
 export function PostJobPage() {
   const navigate = useNavigate()
@@ -40,7 +41,7 @@ export function PostJobPage() {
     getValues,
     setValue,
     formState: { errors },
-  } = useForm<PostJobFormValues>({
+  } = useForm<PostJobFormInput, unknown, PostJobFormValues>({
     resolver: zodResolver(postJobSchema),
     defaultValues: { employment_type: 'full_time', experience_level: 'mid' },
   })

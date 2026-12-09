@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from src.jobs.domain.entities import Job
 from src.jobs.domain.repository import JobFilters
 from src.jobs.infrastructure.repository_impl import SqlAlchemyJobRepository
-from src.shared.exceptions.exceptions import ForbiddenError, NotFoundError
+from src.shared.config.settings import get_settings
+from src.shared.exceptions.exceptions import ConflictError, ForbiddenError, NotFoundError
 
 logger = logging.getLogger("tensorflow.jobs")
 
@@ -17,6 +18,12 @@ class JobService:
         self.repo = SqlAlchemyJobRepository(db)
 
     def create_job(self, *, recruiter_id: UUID, **fields) -> Job:
+        limit = get_settings().MAX_ACTIVE_JOBS_PER_RECRUITER
+        if limit > 0 and self.repo.count_active_by_recruiter(recruiter_id) >= limit:
+            raise ConflictError(
+                f"You have reached the limit of {limit} active job postings. Close or delete one first.",
+                code="JOB_LIMIT_REACHED",
+            )
         job = Job(recruiter_id=recruiter_id, **fields)
         self.repo.add(job)
         self.db.commit()

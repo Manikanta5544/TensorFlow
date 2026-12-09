@@ -28,6 +28,17 @@ class SqlAlchemyJobRepository(JobRepository):
             return None
         return job
 
+    def count_active_by_recruiter(self, recruiter_id: UUID) -> int:
+        return (
+            self.db.query(Job)
+            .filter(
+                Job.recruiter_id == recruiter_id,
+                Job.is_deleted.is_(False),
+                Job.status == JobStatus.OPEN,
+            )
+            .count()
+        )
+
     def add(self, job: Job) -> Job:
         self.db.add(job)
         self.db.flush()

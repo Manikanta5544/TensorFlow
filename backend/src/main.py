@@ -47,7 +47,11 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError):
-        return JSONResponse(status_code=exc.http_status, content=fail(exc.code, exc.message))
+        return JSONResponse(
+            status_code=exc.http_status,
+            content=fail(exc.code, exc.message),
+            headers=exc.headers,
+        )
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(request: Request, exc: RequestValidationError):

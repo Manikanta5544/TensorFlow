@@ -35,6 +35,9 @@ class JobRepository(ABC):
     def add(self, job: Job) -> Job: ...
 
     @abstractmethod
+    def count_active_by_recruiter(self, recruiter_id: UUID) -> int: ...
+
+    @abstractmethod
     def list_paginated(self, filters: JobFilters) -> tuple[list[Job], int]: ...
 
     @abstractmethod

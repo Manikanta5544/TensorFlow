@@ -55,3 +55,21 @@ describe('registerSchema', () => {
     expect(result.success).toBe(false)
   })
 })
+
+describe('registerSchema password rules', () => {
+  const base = { full_name: 'Jane Doe', email: 'jane@example.com', role: 'candidate' as const }
+
+  it('rejects passwords shorter than 10 characters', () => {
+    expect(registerSchema.safeParse({ ...base, password: 'Short1abc' }).success).toBe(false)
+  })
+
+  it("rejects passwords over bcrypt's 72-byte limit", () => {
+    expect(registerSchema.safeParse({ ...base, password: 'A1' + 'é'.repeat(40) }).success).toBe(
+      false,
+    )
+  })
+
+  it('accepts a 10 character password with an uppercase letter and a number', () => {
+    expect(registerSchema.safeParse({ ...base, password: 'Abcdefghi1' }).success).toBe(true)
+  })
+})

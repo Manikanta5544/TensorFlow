@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -22,13 +23,27 @@ class Settings(BaseSettings):
     # --- Security ---
     JWT_SECRET_KEY: str = Field(..., min_length=32)
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24h; see ADR-004
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 8  # 8h; see ADR-004
 
     # --- Database ---
     DATABASE_URL: str = Field(...)
     # Optional direct (non-pooled) URL used only by Alembic and the seed script.
     # Poolers such as Neon's "-pooler" host are for application traffic, not DDL.
     DIRECT_DATABASE_URL: str | None = None
+
+    # Abuse limits, enforced in the database so they hold across serverless
+    # instances. See src/shared/ratelimit/limiter.py. 0 disables a rule.
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_LOGIN_PER_IP_PER_5MIN: int = 30
+    RATE_LIMIT_LOGIN_FAILURES_PER_IP_EMAIL_PER_15MIN: int = 5
+    RATE_LIMIT_LOGIN_FAILURES_PER_EMAIL_PER_HOUR: int = 20
+    RATE_LIMIT_REGISTER_PER_IP_PER_HOUR: int = 5
+    RATE_LIMIT_JOBS_PER_USER_PER_HOUR: int = 20
+    RATE_LIMIT_APPLICATIONS_PER_USER_PER_HOUR: int = 30
+    MAX_ACTIVE_JOBS_PER_RECRUITER: int = 50
+    # Read the client IP from X-Forwarded-For. Only safe behind a proxy that
+    # overwrites the header. Vercel does, and sets VERCEL=1 automatically.
+    TRUST_PROXY_HEADERS: bool = Field(default_factory=lambda: bool(os.environ.get("VERCEL")))
 
     # Connection pool. Defaults are deliberately small: on serverless each
     # instance holds its own pool, and Neon's PgBouncer multiplexes them.

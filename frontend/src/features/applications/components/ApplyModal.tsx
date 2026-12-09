@@ -10,7 +10,8 @@ const applySchema = z.object({
   cover_letter: z.string().max(5000).optional().default(''),
   resume_text: z.string().min(20, 'Add a bit more detail — at least 20 characters.'),
 })
-type ApplyFormValues = z.infer<typeof applySchema>
+type ApplyFormInput = z.input<typeof applySchema>
+type ApplyFormValues = z.output<typeof applySchema>
 
 export function ApplyModal({
   jobTitle,
@@ -25,7 +26,7 @@ export function ApplyModal({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<ApplyFormValues>({ resolver: zodResolver(applySchema) })
+  } = useForm<ApplyFormInput, unknown, ApplyFormValues>({ resolver: zodResolver(applySchema) })
 
   const mutation = useApplyToJob()
 

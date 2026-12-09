@@ -11,6 +11,7 @@ from src.applications.api.schemas import (
 from src.applications.application.service import ApplicationService
 from src.auth.domain.entities import User, UserRole
 from src.shared.database.session import get_db
+from src.shared.ratelimit import limiter, rules
 from src.shared.responses.envelope import ok
 from src.shared.security.dependencies import require_role
 
@@ -24,6 +25,12 @@ def apply_to_job(
     current_user: User = Depends(require_role(UserRole.CANDIDATE)),
     db: Session = Depends(get_db),
 ):
+    limiter.hit(
+        db,
+        rules.applications_per_user(),
+        str(current_user.id),
+        message="You are applying too quickly. Please try again later.",
+    )
     application = ApplicationService(db).apply(
         job_id=job_id,
         candidate_id=current_user.id,
