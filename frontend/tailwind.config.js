@@ -15,11 +15,11 @@ export default {
           soft: '#EEF0FF',
         },
         success: {
-          DEFAULT: '#00B37E',
+          DEFAULT: '#047857',
           soft: '#E3FBF3',
         },
         danger: {
-          DEFAULT: '#DC3545',
+          DEFAULT: '#B42334',
           soft: '#FDECEE',
         },
       },

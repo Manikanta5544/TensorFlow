@@ -80,8 +80,16 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-sm focus:text-paper"
+          >
+            Skip to content
+          </a>
           <Navbar />
-          <AppRoutes />
+          <main id="main">
+            <AppRoutes />
+          </main>
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

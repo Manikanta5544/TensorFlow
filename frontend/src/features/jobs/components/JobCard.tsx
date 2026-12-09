@@ -11,7 +11,7 @@ export function JobCard({ job }: { job: Job }) {
           {job.experience_level} · {formatEmploymentType(job.employment_type)}
         </p>
 
-        <h3 className="mt-2 font-display text-lg leading-snug text-ink">{job.title}</h3>
+        <h2 className="mt-2 font-display text-lg leading-snug text-ink">{job.title}</h2>
         <p className="mt-0.5 text-sm text-muted">
           {job.company_name} · {job.location}
         </p>
