@@ -159,6 +159,19 @@ jobs:
           path: frontend/dist
           retention-days: 14
 
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan full history
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   security-audit:
     name: Dependency Security Audit
     runs-on: ubuntu-latest
@@ -195,6 +208,7 @@ jobs:
     needs:
       - backend-quality
       - backend-postgres
+      - secret-scan
       - frontend-quality
 
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'

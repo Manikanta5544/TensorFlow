@@ -45,3 +45,9 @@ def test_database_data_error_is_422_not_500(client, monkeypatch):
     resp = client.get("/api/v1/jobs", params={"search": "x"})
     assert resp.status_code == 422
     assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_root_returns_index_not_404(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert resp.json()["health"] == "/health"

@@ -85,6 +85,11 @@ def create_app() -> FastAPI:
     app.include_router(applications_router, prefix=settings.API_V1_PREFIX)
     app.include_router(ai_router, prefix=settings.API_V1_PREFIX)
 
+    @app.get("/", include_in_schema=False)
+    def root():
+        """Friendly index so probes and humans hitting the bare host don't see a 404."""
+        return {"service": settings.APP_NAME, "docs": "/api/docs", "health": "/health"}
+
     @app.get("/health", tags=["ops"])
     def health():
         """Liveness — is the process up? No dependency checks."""
