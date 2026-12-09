@@ -54,7 +54,7 @@ Reset to a clean demo later: `python -m seed.seed --reset --confirm` (deletes ev
    | `AI_PROVIDER` | `openai_compatible` (or `mock` for no LLM) |
    | `AI_API_KEY` | your Groq key (mark Sensitive) |
    | `AI_BASE_URL` | `https://api.groq.com/openai/v1` |
-   | `AI_MODEL` | `llama-3.3-70b-versatile` |
+   | `AI_MODEL` | `openai/gpt-oss-120b` |
    | `ACCESS_TOKEN_EXPIRE_MINUTES` | `480` (no refresh tokens, so keep it short) |
    | `AI_DAILY_LIMIT_PER_USER` / `AI_DAILY_LIMIT_GLOBAL` | optional, default `20` / `300` AI calls per 24 h |
 

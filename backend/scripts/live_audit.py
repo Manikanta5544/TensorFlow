@@ -154,15 +154,15 @@ def security(api, frontend):
         "message"
     )
     check("login error identical for unknown user and wrong password", same, f"{s1} vs {s2}")
+    # The limiter keys failures on (client IP, email), so hammer ONE address.
+    target = f"ratelimit-probe-{uuid.uuid4().hex[:8]}@example.com"
     codes = [
-        call("POST", v1 + "/auth/login", {"email": f"nobody{i}@example.com", "password": "Wrong-pass-1"})[0]
-        for i in range(20)
+        call("POST", v1 + "/auth/login", {"email": target, "password": "Wrong-pass-1"})[0] for i in range(8)
     ]
     check(
-        "login rate limiting (20 rapid bad logins)",
+        "login brute force is throttled (8 bad logins, same email)",
         429 in codes,
-        "no 429 seen: brute force and CPU-quota abuse are not throttled (known limitation)",
-        True,
+        f"no 429 seen, codes={codes}: limiter inactive, or the client IP is not trusted behind the proxy",
     )
 
     # injection / input handling
