@@ -25,3 +25,14 @@ def test_pyproject_dependencies_match_requirements_txt():
 def test_every_dependency_is_pinned():
     project = tomllib.loads((BACKEND / "pyproject.toml").read_text())["project"]
     assert all("==" in d for d in project["dependencies"])
+
+
+def test_orjson_stays_out_of_the_dependency_set():
+    """orjson 3.13.0, the latest release, has four published memory-safety and
+    key-substitution advisories (PYSEC-2026-4403 to 4406) and no fixed version, so
+    pip-audit fails the build while it is installed. The app only needs it for log
+    lines, which the standard library handles. Do not add it back until a patched
+    release exists."""
+    project = tomllib.loads((BACKEND / "pyproject.toml").read_text())["project"]
+    names = {d.split("==")[0].split("[")[0].lower() for d in project["dependencies"]}
+    assert "orjson" not in names

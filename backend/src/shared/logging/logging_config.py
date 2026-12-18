@@ -1,8 +1,7 @@
+import json
 import logging
 import sys
 from datetime import UTC, datetime
-
-import orjson
 
 from src.shared.middleware.request_context import get_request_id
 
@@ -22,7 +21,9 @@ class JSONFormatter(logging.Formatter):
         extra_fields = getattr(record, "extra_fields", None)
         if extra_fields:
             payload.update(extra_fields)
-        return orjson.dumps(payload).decode()
+        # Standard library only. default=str keeps a log call from ever raising on a UUID,
+        # datetime or other value that JSON has no type for.
+        return json.dumps(payload, default=str, ensure_ascii=False, separators=(",", ":"))
 
 
 def configure_logging(level: str = "INFO") -> None:
